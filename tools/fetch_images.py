@@ -14,6 +14,13 @@ index = json.loads(idx_path.read_text()) if idx_path.exists() else {}
 S = requests.Session(); S.headers["User-Agent"] = "Mozilla/5.0 (Spieleberater image sync)"
 TILE = re.compile(r'href="(/shop/(?!page/|category/|cart|checkout|change_pricelist)[^"?#]*?-(\d+))(?:\?[^"]*)?"[^>]*>\s*([^<]{2,200}?)\s*<', re.I)
 
+def auf_weiss(img):
+    """Transparente PNGs auf Weiß legen; convert("RGB") allein macht Durchsichtiges schwarz."""
+    img = img.convert("RGBA")
+    weiss = Image.new("RGBA", img.size, "white")
+    weiss.alpha_composite(img)
+    return weiss.convert("RGB")
+
 def norm(t): return re.sub(r"\s+", " ", html.unescape(t)).strip().lower()
 
 for key, q in items.items():
@@ -30,7 +37,7 @@ for key, q in items.items():
         best = max(tiles, key=lambda t: difflib.SequenceMatcher(None, norm(q), t[1]).ratio())
         pid = best[0]
         im = S.get(f"{BASE}/web/image/product.template/{pid}/image_512", timeout=30); im.raise_for_status()
-        img = Image.open(io.BytesIO(im.content)).convert("RGB")
+        img = auf_weiss(Image.open(io.BytesIO(im.content)))
         if img.width < 40 or img.height < 40: print("Bild zu klein:", q); continue
         img.thumbnail((480, 480))
         img.save(out / f"{key}.jpg", "JPEG", quality=82, optimize=True)
